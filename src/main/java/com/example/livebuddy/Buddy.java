@@ -50,7 +50,7 @@ public final class Buddy {
     }
 
     public AABB getBox() {
-        return new AABB(pos.x - 0.4, pos.y, pos.z - 0.4, pos.x + 0.4, pos.y + 1.2, pos.z + 0.4);
+        return new AABB(pos.x - 0.35, pos.y, pos.z - 0.35, pos.x + 0.35, pos.y + 1.0, pos.z + 0.35);
     }
 
     public Vec3 lerpPos(float pt) {

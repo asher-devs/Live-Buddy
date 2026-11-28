@@ -18,10 +18,17 @@ import net.minecraft.util.Mth;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 
-/** Draws the buddy as a little blocky person with the viewer's profile picture as a face. */
+/**
+ * Draws the buddy as a cute chibi character: big head with a face, hair, little body and shoes.
+ * The viewer's profile picture is shown in a framed badge on the chest.
+ * Model units are pixels, feet at y=0, front is -Z.
+ */
 public final class BuddyRenderer {
-    private static final float PX = 0.5f / 16f; // model is built in pixels, 34px tall -> ~1.06 blocks
+    private static final float PX = 0.6f / 16f; // ~0.95 blocks tall
     private static ResourceLocation white;
+
+    private static final int[] SKIN = {0xF6D5B8, 0xE8B98F, 0xC98F66, 0x9C6B48, 0x6E4A33, 0xFBDDC8};
+    private static final int[] HAIR = {0x2B1B12, 0x5A3A22, 0xD8B25A, 0xA33A22, 0x1C1C24, 0x7A55C8, 0x3C8DD6, 0xE86AA8};
 
     private BuddyRenderer() {}
 
@@ -45,24 +52,25 @@ public final class BuddyRenderer {
         var cam = e.getCamera().getPosition();
         var p = b.lerpPos(pt);
         float yaw = Mth.rotLerp(pt, b.prevYaw, b.yaw) + b.spinDeg(pt);
-        float hop = b.hop(pt);
         float scale = b.popScale(pt);
         int light = LevelRenderer.getLightColor(mc.level, BlockPos.containing(p.x, p.y + 0.5, p.z));
 
         BuddyState.Viewer v = b.shown;
         String name = v == null ? "Waiting..." : v.name();
         int hash = name.hashCode();
-        int shirt = Mth.hsvToRgb(((hash >>> 3) & 1023) / 1023f, 0.55f, 0.85f);
-        int pants = Mth.hsvToRgb(((hash >>> 3) & 1023) / 1023f, 0.6f, 0.45f);
-        int hair = Mth.hsvToRgb(((hash >>> 13) & 1023) / 1023f, 0.4f, 0.35f);
-        int skin = 0xF2C9A0;
+        float hue = ((hash >>> 3) & 1023) / 1023f;
+        int shirt = Mth.hsvToRgb(hue, 0.5f, 0.92f);
+        int pants = Mth.hsvToRgb(((hash >>> 9) & 1023) / 1023f, 0.3f, 0.42f);
+        int skin = SKIN[Math.floorMod(hash >>> 20, SKIN.length)];
+        int hair = HAIR[Math.floorMod(hash >>> 14, HAIR.length)];
+        int shoes = 0x3B2F2F;
         boolean hasAvatar = b.avatar != null;
+        boolean cheering = b.reactTicks > 0;
 
+        // animation
         float swing = (float) Math.sin(b.walkPhase) * 0.9f * b.walkAmp;
-        float armL = swing;
-        float armR = swing;
-        if (b.reactTicks > 0) {
-            // both arms up and cheering
+        float armL = -swing, armR = swing; // each arm swings opposite to the leg on its side
+        if (cheering) {
             float w = (float) Math.sin((b.ticks + pt) * 0.9f) * 0.25f;
             armL = (float) Math.PI * 0.9f + w;
             armR = (float) Math.PI * 0.9f - w;
@@ -70,41 +78,80 @@ public final class BuddyRenderer {
             float t = b.popTicks + pt;
             armR = (float) Math.PI * 0.85f + (float) Math.sin(t * 0.9f) * 0.3f; // wave hello
         }
+        float bounce = Math.abs((float) Math.sin(b.walkPhase * 2f)) * 0.03f * b.walkAmp;
+        float breathe = (float) Math.sin((b.ticks + pt) * 0.15f) * 0.012f * (1f - b.walkAmp);
+        float hop = b.hop(pt);
+        boolean blink = ((b.ticks + (hash & 31)) % 90) < 4;
 
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
 
         ps.pushPose();
-        ps.translate(p.x - cam.x, p.y - cam.y + hop, p.z - cam.z);
+        ps.translate(p.x - cam.x, p.y - cam.y + hop + bounce + breathe, p.z - cam.z);
         ps.mulPose(Axis.YP.rotationDegrees(180f - yaw));
         ps.scale(PX * scale, PX * scale, PX * scale);
 
-        // Pass 1: everything on the white texture, tinted per part
+        // Pass 1: everything on the plain white texture, tinted per part
         RenderType solid = RenderType.entityCutoutNoCull(white());
         VertexConsumer vc = buffers.getBuffer(solid);
-        part(ps, vc, light, pants, 2, 12, 0, -swing, -2, -12, -2, 2, 0, 2, false);  // left leg
-        part(ps, vc, light, pants, -2, 12, 0, swing, -2, -12, -2, 2, 0, 2, false);  // right leg
-        part(ps, vc, light, shirt, 0, 0, 0, 0, -4, 12, -2, 4, 24, 2, false);      // body
-        part(ps, vc, light, shirt, 6, 24, 0, armL, -2, -12, -2, 2, 0, 2, false);  // left arm
-        part(ps, vc, light, shirt, -6, 24, 0, armR, -2, -12, -2, 2, 0, 2, false); // right arm
-        part(ps, vc, light, hair, 0, 0, 0, 0, -5, 24, -5, 5, 34, 5, hasAvatar);   // head (front skipped if avatar)
-        if (!hasAvatar) {
-            // simple face tint while the profile picture loads / if there is none
-            Quad.front(ps.last(), vc, light, skin, -5, 24, 5, 34, -5.02f);
+
+        leg(ps, vc, light, pants, shoes, 2.2f, swing);
+        leg(ps, vc, light, pants, shoes, -2.2f, -swing);
+        arm(ps, vc, light, shirt, skin, 5.4f, armL);
+        arm(ps, vc, light, shirt, skin, -5.4f, armR);
+
+        box(ps, vc, light, shirt, -4f, 6f, -2.5f, 4f, 14f, 2.5f);          // body
+        box(ps, vc, light, pants, -4.1f, 6f, -2.6f, 4.1f, 8f, 2.6f);       // shorts
+        box(ps, vc, light, skin, -5f, 14f, -4.7f, 5f, 23.5f, 4.7f);        // head
+
+        // hair
+        box(ps, vc, light, hair, -5.3f, 22.2f, -5f, 5.3f, 24.4f, 5f);      // top
+        box(ps, vc, light, hair, -5.3f, 15f, 3.6f, 5.3f, 24.4f, 5.3f);     // back
+        box(ps, vc, light, hair, 4.9f, 17.5f, -3.8f, 5.4f, 24.4f, 5.3f);   // side
+        box(ps, vc, light, hair, -5.4f, 17.5f, -3.8f, -4.9f, 24.4f, 5.3f); // side
+        box(ps, vc, light, hair, -5.3f, 20.6f, -5.3f, -1.2f, 24.4f, -4.3f); // bangs L
+        box(ps, vc, light, hair, 1.2f, 20.6f, -5.3f, 5.3f, 24.4f, -4.3f);   // bangs R
+        box(ps, vc, light, hair, -1.2f, 21.8f, -5.3f, 1.2f, 24.4f, -4.3f);  // bangs middle
+        box(ps, vc, light, hair, -0.5f, 24.4f, -0.5f, 0.5f, 26f, 0.5f);     // little tuft
+
+        // face
+        for (int side = -1; side <= 1; side += 2) {
+            float cx = side * 2.2f;
+            if (blink) {
+                box(ps, vc, light, 0x2B2B3A, cx - 0.9f, 17.1f, -5.2f, cx + 0.9f, 17.6f, -4.7f);
+            } else {
+                box(ps, vc, light, 0x2B2B3A, cx - 0.9f, 16.8f, -5.2f, cx + 0.9f, 19.4f, -4.7f);
+                box(ps, vc, light, 0xFFFFFF, cx - 0.6f, 18.5f, -5.35f, cx + 0.1f, 19.2f, -5.2f); // sparkle
+            }
+            float bx = side * 3.5f; // blush
+            box(ps, vc, light, 0xF4A0A0, bx - 0.8f, 15.7f, -4.9f, bx + 0.8f, 16.6f, -4.7f);
+        }
+        if (cheering) {
+            box(ps, vc, light, 0x5A1E24, -1.3f, 14.9f, -5.0f, 1.3f, 16.5f, -4.7f);   // open mouth
+            box(ps, vc, light, 0xE8707A, -0.7f, 14.9f, -5.1f, 0.7f, 15.5f, -4.9f);   // tongue
+        } else {
+            box(ps, vc, light, 0x7A3B3B, -0.7f, 15.3f, -5.0f, 0.7f, 15.8f, -4.7f);  // smile
+            box(ps, vc, light, 0x7A3B3B, -1.7f, 15.8f, -5.0f, -0.7f, 16.3f, -4.7f);
+            box(ps, vc, light, 0x7A3B3B, 0.7f, 15.8f, -5.0f, 1.7f, 16.3f, -4.7f);
+        }
+
+        // frame for the profile picture badge
+        if (hasAvatar) {
+            box(ps, vc, light, 0xFFFFFF, -3.1f, 6.9f, -2.9f, 3.1f, 13.1f, -2.5f);
         }
         buffers.endBatch(solid);
 
-        // Pass 2: profile picture on the front of the head
+        // Pass 2: profile picture on the chest badge
         if (hasAvatar) {
             RenderType rt = RenderType.entityCutoutNoCull(b.avatar);
             VertexConsumer av = buffers.getBuffer(rt);
-            Quad.front(ps.last(), av, light, 0xFFFFFF, -5, 24, 5, 34, -5f);
+            Quad.front(ps.last(), av, light, 0xFFFFFF, -2.8f, 7.2f, 2.8f, 12.8f, -3.0f);
             buffers.endBatch(rt);
         }
         ps.popPose();
 
         // Name tag
         ps.pushPose();
-        ps.translate(p.x - cam.x, p.y - cam.y + 1.0 * scale + 0.45, p.z - cam.z);
+        ps.translate(p.x - cam.x, p.y - cam.y + 0.98 * scale + 0.3, p.z - cam.z);
         ps.mulPose(e.getCamera().rotation());
         ps.scale(-0.022f, -0.022f, 0.022f);
         Matrix4f m = ps.last().pose();
@@ -124,24 +171,38 @@ public final class BuddyRenderer {
         font.drawInBatch(c, x, y, color, false, m, buffers, Font.DisplayMode.NORMAL, 0, light);
     }
 
-    /** A box part rotated around a pivot (pivot given in model pixels; box coords are model-space too). */
-    private static void part(PoseStack ps, VertexConsumer vc, int light, int rgb,
-                             float px, float py, float pz, float angle,
-                             float x0, float y0, float z0, float x1, float y1, float z1, boolean skipFront) {
+    /** A plain box in model space. */
+    private static void box(PoseStack ps, VertexConsumer vc, int light, int rgb,
+                            float x0, float y0, float z0, float x1, float y1, float z1) {
+        Quad.box(ps.last(), vc, light, rgb, x0, y0, z0, x1, y1, z1);
+    }
+
+    /** Leg with a shoe, swinging around the hip (x offset = side). */
+    private static void leg(PoseStack ps, VertexConsumer vc, int light, int pants, int shoes, float x, float angle) {
         ps.pushPose();
-        // arms/legs: box coords are relative to the pivot; body/head pivot is origin so they are absolute
-        ps.translate(px, py, pz);
+        ps.translate(x, 6f, 0f);
         if (angle != 0) ps.mulPose(Axis.XP.rotation(angle));
-        Quad.box(ps.last(), vc, light, rgb, x0, y0, z0, x1, y1, z1, skipFront);
+        Quad.box(ps.last(), vc, light, pants, -1.75f, -4.4f, -1.75f, 1.75f, 0f, 1.75f);
+        Quad.box(ps.last(), vc, light, shoes, -1.9f, -6f, -3.2f, 1.9f, -4.4f, 1.9f);
+        ps.popPose();
+    }
+
+    /** Arm with a sleeve and a hand, swinging around the shoulder. */
+    private static void arm(PoseStack ps, VertexConsumer vc, int light, int shirt, int skin, float x, float angle) {
+        ps.pushPose();
+        ps.translate(x, 13.3f, 0f);
+        if (angle != 0) ps.mulPose(Axis.XP.rotation(angle));
+        Quad.box(ps.last(), vc, light, shirt, -1.5f, -3f, -1.5f, 1.5f, 0f, 1.5f);
+        Quad.box(ps.last(), vc, light, skin, -1.35f, -6f, -1.35f, 1.35f, -3f, 1.35f);
         ps.popPose();
     }
 
     /** Raw quad helpers. Model front is -Z. */
     private static final class Quad {
         static void box(PoseStack.Pose pose, VertexConsumer vc, int light, int rgb,
-                        float x0, float y0, float z0, float x1, float y1, float z1, boolean skipFront) {
+                        float x0, float y0, float z0, float x1, float y1, float z1) {
             int c = 0xFF000000 | rgb;
-            if (!skipFront) q(pose, vc, light, c, 0, 0, -1, x1, y1, z0, x0, y1, z0, x0, y0, z0, x1, y0, z0);
+            q(pose, vc, light, c, 0, 0, -1, x1, y1, z0, x0, y1, z0, x0, y0, z0, x1, y0, z0);
             q(pose, vc, light, c, 0, 0, 1, x0, y1, z1, x1, y1, z1, x1, y0, z1, x0, y0, z1);
             q(pose, vc, light, c, 1, 0, 0, x1, y1, z1, x1, y1, z0, x1, y0, z0, x1, y0, z1);
             q(pose, vc, light, c, -1, 0, 0, x0, y1, z0, x0, y1, z1, x0, y0, z1, x0, y0, z0);
