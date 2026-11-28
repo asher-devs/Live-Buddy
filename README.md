@@ -1,0 +1,32 @@
+# Live Buddy (NeoForge 1.21.1, client-side)
+
+One companion follows you around. It shows a TikTok LIVE viewer's name and profile picture.
+**Right-click it** to cycle: Recent follower -> Recent gifter -> Top gifter.
+
+## Add to your project
+1. Start from the NeoForge 1.21.1 MDK (ModDevGradle) template and set `mod_id=livebuddy`.
+2. Copy `src/` from this folder into it (replace the example mod class).
+3. Run the client (`./gradlew runClient`) or build the jar (`./gradlew build`).
+
+## Test without going live
+In-game commands:
+- `/buddy test follow Steve`
+- `/buddy test gift Alex 500`
+- `/buddy mode follower|gifter|top`
+- `/buddy status`, `/buddy reset`
+
+## Connect to TikTok
+```
+cd relay
+npm install tiktok-live-connector@1 ws
+node relay.js YOUR_TIKTOK_USERNAME
+```
+Start your LIVE, run the relay, then join a world (the mod auto-connects) or run `/buddy connect`.
+
+The relay is unofficial (it uses TikTok's web protocol), so it can break when TikTok changes things.
+
+## Notes
+- The buddy is not a real entity, so nothing touches the server. Servers without the mod are fine.
+- It follows you on the ground but does not collide with walls.
+- Profile pictures are downloaded once and cached. Viewers with no picture get a plain face.
+- Streakable gifts are counted when the streak ends.
