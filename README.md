@@ -29,4 +29,4 @@ The relay is unofficial (it uses TikTok's web protocol), so it can break when Ti
 - The buddy is not a real entity, so nothing touches the server. Servers without the mod are fine.
 - It follows you on the ground but does not collide with walls.
 - Profile pictures are downloaded once and cached. Viewers with no picture get a plain face.
-- Streakable gifts are counted when the streak ends.
+- Streakable gifts are counted when the streak ends. Gift amounts are shown in coins.

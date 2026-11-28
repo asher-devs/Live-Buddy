@@ -69,7 +69,8 @@ public final class Buddy {
             avatar = null;
         }
         shown = v;
-        if (v != null && avatar == null) avatar = AvatarCache.get(v.avatarUrl());
+        // refreshed every tick so the cache knows this picture is in use (and reloads it if it was evicted)
+        avatar = v == null ? null : AvatarCache.get(v.avatarUrl());
         if (popTicks < 100) popTicks++;
 
         // Movement

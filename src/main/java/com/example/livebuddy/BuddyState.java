@@ -16,14 +16,20 @@ public final class BuddyState {
         follower = new Viewer(id, name, avatar, "Newest follower");
     }
 
-    public synchronized void gift(String id, String name, String avatar, long diamonds, String giftName) {
-        long total = totals.merge(id, diamonds, Long::sum);
-        String what = (giftName == null || giftName.isBlank()) ? "a gift" : giftName;
-        gifter = new Viewer(id, name, avatar, "Latest gifter: " + what);
+    /** coins = total coin value of this gift event (unit price x count). */
+    public synchronized void gift(String id, String name, String avatar, long coins, int count, String giftName) {
+        long total = totals.merge(id, coins, Long::sum);
+        String what = (giftName == null || giftName.isBlank()) ? "Gift" : giftName;
+        String times = count > 1 ? " x" + count : "";
+        gifter = new Viewer(id, name, avatar, what + times + " - " + coins(coins));
         if (total > topTotal) {
             topTotal = total;
-            top = new Viewer(id, name, avatar, "Top gifter: " + total + " diamonds");
+            top = new Viewer(id, name, avatar, "Top gifter: " + coins(total) + " total");
         }
+    }
+
+    private static String coins(long n) {
+        return n == 1 ? "1 coin" : String.format(java.util.Locale.ROOT, "%,d", n) + " coins";
     }
 
     public synchronized Viewer current() {

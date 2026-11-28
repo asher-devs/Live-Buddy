@@ -43,12 +43,12 @@ public final class BuddyCommands {
                                         })))
                         .then(Commands.literal("gift")
                                 .then(Commands.argument("name", StringArgumentType.word())
-                                        .then(Commands.argument("diamonds", IntegerArgumentType.integer(1))
+                                        .then(Commands.argument("coins", IntegerArgumentType.integer(1))
                                                 .executes(c -> {
                                                     String n = StringArgumentType.getString(c, "name");
-                                                    int dia = IntegerArgumentType.getInteger(c, "diamonds");
-                                                    LiveBuddy.STATE.gift(n, n, "", dia, "Test gift");
-                                                    return say(c, "Fake gift from " + n + " (" + dia + ")");
+                                                    int coins = IntegerArgumentType.getInteger(c, "coins");
+                                                    LiveBuddy.STATE.gift(n, n, "", coins, 1, "Test gift");
+                                                    return say(c, "Fake gift from " + n + " (" + coins + " coins)");
                                                 }))))));
     }
 

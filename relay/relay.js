@@ -34,16 +34,22 @@ const pick = (d) => ({
 
 function connect() {
   const conn = new WebcastPushConnection(user);
+  let retried = false; // make sure each connection only schedules one reconnect
+  const retry = (ms) => {
+    if (retried) return;
+    retried = true;
+    setTimeout(connect, ms);
+  };
   conn.connect()
     .then((s) => console.log(`Connected to @${user}'s LIVE (room ${s.roomId})`))
     .catch((e) => {
       console.error('Could not connect (are you live?):', e.message || e);
-      setTimeout(connect, 10000);
+      retry(10000);
     });
   conn.on('follow', (d) => { console.log('follow', d.uniqueId); send('follow', pick(d)); });
-  conn.on('gift', (d) => { console.log('gift', d.uniqueId, d.giftName); send('gift', pick(d)); });
-  conn.on('streamEnd', () => console.log('Stream ended'));
-  conn.on('disconnected', () => { console.log('Disconnected, retrying...'); setTimeout(connect, 5000); });
+  conn.on('gift', (d) => { console.log('gift', d.uniqueId, d.giftName, d.diamondCount, 'x', d.repeatCount); send('gift', pick(d)); });
+  conn.on('streamEnd', () => { console.log('Stream ended'); retry(10000); });
+  conn.on('disconnected', () => { console.log('Disconnected, retrying...'); retry(5000); });
 }
 
 connect();

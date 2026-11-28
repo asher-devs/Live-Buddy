@@ -18,7 +18,20 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Downloads TikTok profile pictures and turns them into textures. get() returns null until ready. */
 public final class AvatarCache {
-    private static final Map<String, ResourceLocation> LOADED = new ConcurrentHashMap<>();
+    private static final int MAX_TEXTURES = 64;
+    /** Access-ordered so the oldest unused picture is freed first (keeps VRAM bounded on long streams). */
+    private static final Map<String, ResourceLocation> LOADED = java.util.Collections.synchronizedMap(
+            new java.util.LinkedHashMap<String, ResourceLocation>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, ResourceLocation> eldest) {
+                    if (size() > MAX_TEXTURES) {
+                        Minecraft.getInstance().getTextureManager().release(eldest.getValue());
+                        STARTED.remove(eldest.getKey());
+                        return true;
+                    }
+                    return false;
+                }
+            });
     private static final Set<String> STARTED = ConcurrentHashMap.newKeySet();
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .followRedirects(HttpClient.Redirect.NORMAL)

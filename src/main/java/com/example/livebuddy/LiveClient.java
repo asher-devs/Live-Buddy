@@ -22,6 +22,7 @@ public final class LiveClient {
     private volatile Thread thread;
     private volatile WebSocket socket;
     private volatile String status = "disconnected";
+    private volatile int generation;
 
     public LiveClient(BuddyState state) {
         this.state = state;
@@ -38,8 +39,9 @@ public final class LiveClient {
     public synchronized void start(String url) {
         stop();
         wanted = true;
+        final int gen = ++generation;
         status = "connecting to " + url;
-        Thread t = new Thread(() -> loop(url), "LiveBuddy-WS");
+        Thread t = new Thread(() -> loop(url, gen), "LiveBuddy-WS");
         t.setDaemon(true);
         thread = t;
         t.start();
@@ -47,6 +49,7 @@ public final class LiveClient {
 
     public synchronized void stop() {
         wanted = false;
+        generation++;
         WebSocket ws = socket;
         if (ws != null) {
             try {
@@ -59,20 +62,29 @@ public final class LiveClient {
         status = "disconnected";
     }
 
-    private void loop(String url) {
+    private boolean current(int gen) {
+        return wanted && gen == generation;
+    }
+
+    private void loop(String url, int gen) {
         HttpClient http = HttpClient.newHttpClient();
-        while (wanted) {
+        while (current(gen)) {
             CountDownLatch closed = new CountDownLatch(1);
             try {
-                socket = http.newWebSocketBuilder().buildAsync(URI.create(url), new Listener(closed)).join();
+                WebSocket ws = http.newWebSocketBuilder().buildAsync(URI.create(url), new Listener(closed, gen)).join();
+                if (!current(gen)) { // stopped/restarted while connecting
+                    ws.abort();
+                    return;
+                }
+                socket = ws;
                 status = "connected to " + url;
                 closed.await();
             } catch (InterruptedException e) {
                 return;
             } catch (Exception e) {
-                status = "can't reach relay (" + url + "), retrying...";
+                if (current(gen)) status = "can't reach relay (" + url + "), retrying...";
             }
-            if (!wanted) return;
+            if (!current(gen)) return;
             try {
                 Thread.sleep(3000);
             } catch (InterruptedException e) {
@@ -83,10 +95,12 @@ public final class LiveClient {
 
     private final class Listener implements WebSocket.Listener {
         private final CountDownLatch closed;
+        private final int gen;
         private final StringBuilder buf = new StringBuilder();
 
-        Listener(CountDownLatch closed) {
+        Listener(CountDownLatch closed, int gen) {
             this.closed = closed;
+            this.gen = gen;
         }
 
         @Override
@@ -101,7 +115,7 @@ public final class LiveClient {
                 String msg = buf.toString();
                 buf.setLength(0);
                 try {
-                    handle(msg);
+                    if (current(gen)) handle(msg);
                 } catch (Exception ignored) {
                 }
             }
@@ -111,14 +125,14 @@ public final class LiveClient {
 
         @Override
         public CompletionStage<?> onClose(WebSocket ws, int code, String reason) {
-            status = "relay closed, retrying...";
+            if (current(gen)) status = "relay closed, retrying...";
             closed.countDown();
             return null;
         }
 
         @Override
         public void onError(WebSocket ws, Throwable error) {
-            status = "relay error, retrying...";
+            if (current(gen)) status = "relay error, retrying...";
             closed.countDown();
         }
     }
@@ -140,8 +154,10 @@ public final class LiveClient {
             case "gift" -> {
                 boolean streakable = num(d, "giftType", 0) == 1;
                 if (streakable && !bool(d, "repeatEnd")) return; // only count a streak once it ends
-                long diamonds = num(d, "diamondCount", 1) * Math.max(1, num(d, "repeatCount", 1));
-                state.gift(uid, nick, avatar, diamonds, str(d, "giftName"));
+                // TikTok's "diamondCount" on a gift event is its coin price
+                long count = Math.max(1, num(d, "repeatCount", 1));
+                long coins = num(d, "diamondCount", 1) * count;
+                state.gift(uid, nick, avatar, coins, (int) Math.min(count, Integer.MAX_VALUE), str(d, "giftName"));
             }
             default -> {
             }
