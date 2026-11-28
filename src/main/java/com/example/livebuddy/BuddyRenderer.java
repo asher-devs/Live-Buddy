@@ -6,6 +6,8 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import org.joml.Vector4f;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -43,6 +45,7 @@ public final class BuddyRenderer {
     }
 
     public static void render(Buddy b, RenderLevelStageEvent e) {
+        b.labelVisible = false;
         if (!b.isActive()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
@@ -149,26 +152,39 @@ public final class BuddyRenderer {
         }
         ps.popPose();
 
-        // Name tag
-        ps.pushPose();
-        ps.translate(p.x - cam.x, p.y - cam.y + 0.98 * scale + 0.3, p.z - cam.z);
-        ps.mulPose(e.getCamera().rotation());
-        ps.scale(-0.022f, -0.022f, 0.022f);
-        Matrix4f m = ps.last().pose();
-        Font font = mc.font;
-        String detail = v == null ? BuddyModeLabel.of(LiveBuddy.STATE.mode()) : v.detail();
-        label(font, name, 0, 0xFFFFFFFF, m, buffers, light);
-        label(font, detail, 11, 0xFFBBBBBB, m, buffers, light);
-        buffers.endBatch();
-        ps.popPose();
+        // Name tag: project the point above his head to the screen; drawLabel() paints it as GUI text.
+        float rx = (float) (p.x - cam.x), ry = (float) (p.y - cam.y + 0.98 * scale + 0.2), rz = (float) (p.z - cam.z);
+        Vector4f v4 = new Vector4f(rx, ry, rz, 1f);
+        new Matrix4f(e.getProjectionMatrix()).mul(e.getModelViewMatrix()).transform(v4);
+        if (v4.w > 0.05f) {
+            float ndcX = v4.x / v4.w, ndcY = v4.y / v4.w;
+            if (Math.abs(ndcX) < 1.3f && Math.abs(ndcY) < 1.3f) {
+                b.labelX = (ndcX * 0.5f + 0.5f) * mc.getWindow().getGuiScaledWidth();
+                b.labelY = (0.5f - ndcY * 0.5f) * mc.getWindow().getGuiScaledHeight();
+                float dist = (float) Math.sqrt(rx * rx + ry * ry + rz * rz);
+                b.labelScale = Mth.clamp(5f / Math.max(dist, 0.1f), 0.9f, 1.8f);
+                b.labelVisible = true;
+            }
+        }
+        b.labelName = name;
+        b.labelDetail = v == null ? BuddyModeLabel.of(LiveBuddy.STATE.mode()) : v.detail();
     }
 
-    private static void label(Font font, String text, float y, int color, Matrix4f m,
-                              MultiBufferSource buffers, int light) {
-        Component c = Component.literal(text);
-        float x = -font.width(c) / 2f;
-        font.drawInBatch(c, x, y, 0x20FFFFFF, false, m, buffers, Font.DisplayMode.SEE_THROUGH, 0x66000000, light);
-        font.drawInBatch(c, x, y, color, false, m, buffers, Font.DisplayMode.NORMAL, 0, light);
+    /** Paints the name tag; called every GUI frame (after the world was rendered). */
+    public static void drawLabel(Buddy b, GuiGraphics g) {
+        if (!b.labelVisible || !b.isActive()) return;
+        Font f = Minecraft.getInstance().font;
+        String name = b.labelName, detail = b.labelDetail;
+        int w1 = f.width(name), w2 = f.width(detail);
+        int half = Math.max(w1, w2) / 2 + 4;
+        PoseStack ps = g.pose();
+        ps.pushPose();
+        ps.translate(b.labelX, b.labelY, 0);
+        ps.scale(b.labelScale, b.labelScale, 1f);
+        g.fill(-half, -24, half, -2, 0x88000000);
+        g.drawString(f, name, -w1 / 2, -22, 0xFFFFFFFF, true);
+        g.drawString(f, detail, -w2 / 2, -12, 0xFFCCCCCC, true);
+        ps.popPose();
     }
 
     /** A plain box in model space. */

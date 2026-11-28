@@ -30,6 +30,11 @@ public final class Buddy {
     BuddyState.Viewer shown;
     ResourceLocation avatar;
 
+    // screen-space name tag, filled in by the renderer every frame
+    boolean labelVisible;
+    float labelX, labelY, labelScale = 1f;
+    String labelName = "", labelDetail = "";
+
     // gift / follow reaction
     int reactTicks, reactTotal, reactTier;
 

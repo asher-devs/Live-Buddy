@@ -38,7 +38,7 @@ public final class BuddyCommands {
                                 .then(Commands.argument("name", StringArgumentType.word())
                                         .executes(c -> {
                                             String n = StringArgumentType.getString(c, "name");
-                                            LiveBuddy.STATE.follow(n, n, "");
+                                            LiveBuddy.STATE.follow(n, n, testAvatar(n));
                                             return say(c, "Fake follow from " + n);
                                         })))
                         .then(Commands.literal("gift")
@@ -47,9 +47,14 @@ public final class BuddyCommands {
                                                 .executes(c -> {
                                                     String n = StringArgumentType.getString(c, "name");
                                                     int coins = IntegerArgumentType.getInteger(c, "coins");
-                                                    LiveBuddy.STATE.gift(n, n, "", coins, 1, "Test gift");
+                                                    LiveBuddy.STATE.gift(n, n, testAvatar(n), coins, 1, "Test gift");
                                                     return say(c, "Fake gift from " + n + " (" + coins + " coins)");
                                                 }))))));
+    }
+
+    /** For tests: use the Minecraft head of that player name as a stand-in profile picture. */
+    private static String testAvatar(String name) {
+        return "https://minotar.net/avatar/" + name + "/100.png";
     }
 
     private static int connect(CommandContext<CommandSourceStack> c, String url) {

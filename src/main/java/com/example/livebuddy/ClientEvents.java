@@ -13,6 +13,7 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 import java.util.Optional;
@@ -31,6 +32,11 @@ public final class ClientEvents {
         if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
             BuddyRenderer.render(LiveBuddy.BUDDY, e);
         }
+    }
+
+    @SubscribeEvent
+    public static void onGui(RenderGuiEvent.Post e) {
+        BuddyRenderer.drawLabel(LiveBuddy.BUDDY, e.getGuiGraphics());
     }
 
     /** Right-click the buddy to cycle recent follower -> recent gifter -> top gifter. */
