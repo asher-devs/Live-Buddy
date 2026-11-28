@@ -27,6 +27,7 @@ The relay is unofficial (it uses TikTok's web protocol), so it can break when Ti
 
 ## Notes
 - The buddy is not a real entity, so nothing touches the server. Servers without the mod are fine.
-- It follows you on the ground but does not collide with walls.
+- The buddy collides with blocks: it walks around walls, steps up stairs, jumps one-block ledges, floats in water, and pops back next to you if it gets stuck or lost.
+- Gift reactions (any mode): it cheers, hops and throws particles. Bigger gifts get bigger shows: under 10 coins hearts, 10+ fireworks and a spin, 100+ totem bursts and a level-up sound, 1000+ a long finale. New followers get a small heart hop.
 - Profile pictures are downloaded once and cached. Viewers with no picture get a plain face.
 - Streakable gifts are counted when the streak ends. Gift amounts are shown in coins.

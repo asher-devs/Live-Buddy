@@ -44,7 +44,8 @@ public final class BuddyRenderer {
         float pt = e.getPartialTick().getGameTimeDeltaPartialTick(false);
         var cam = e.getCamera().getPosition();
         var p = b.lerpPos(pt);
-        float yaw = Mth.rotLerp(pt, b.prevYaw, b.yaw);
+        float yaw = Mth.rotLerp(pt, b.prevYaw, b.yaw) + b.spinDeg(pt);
+        float hop = b.hop(pt);
         float scale = b.popScale(pt);
         int light = LevelRenderer.getLightColor(mc.level, BlockPos.containing(p.x, p.y + 0.5, p.z));
 
@@ -58,8 +59,14 @@ public final class BuddyRenderer {
         boolean hasAvatar = b.avatar != null;
 
         float swing = (float) Math.sin(b.walkPhase) * 0.9f * b.walkAmp;
+        float armL = swing;
         float armR = swing;
-        if (b.popTicks < 40) {
+        if (b.reactTicks > 0) {
+            // both arms up and cheering
+            float w = (float) Math.sin((b.ticks + pt) * 0.9f) * 0.25f;
+            armL = (float) Math.PI * 0.9f + w;
+            armR = (float) Math.PI * 0.9f - w;
+        } else if (b.popTicks < 40) {
             float t = b.popTicks + pt;
             armR = (float) Math.PI * 0.85f + (float) Math.sin(t * 0.9f) * 0.3f; // wave hello
         }
@@ -67,7 +74,7 @@ public final class BuddyRenderer {
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
 
         ps.pushPose();
-        ps.translate(p.x - cam.x, p.y - cam.y, p.z - cam.z);
+        ps.translate(p.x - cam.x, p.y - cam.y + hop, p.z - cam.z);
         ps.mulPose(Axis.YP.rotationDegrees(180f - yaw));
         ps.scale(PX * scale, PX * scale, PX * scale);
 
@@ -77,7 +84,7 @@ public final class BuddyRenderer {
         part(ps, vc, light, pants, 2, 12, 0, -swing, -2, -12, -2, 2, 0, 2, false);  // left leg
         part(ps, vc, light, pants, -2, 12, 0, swing, -2, -12, -2, 2, 0, 2, false);  // right leg
         part(ps, vc, light, shirt, 0, 0, 0, 0, -4, 12, -2, 4, 24, 2, false);      // body
-        part(ps, vc, light, shirt, 6, 24, 0, swing, -2, -12, -2, 2, 0, 2, false); // left arm
+        part(ps, vc, light, shirt, 6, 24, 0, armL, -2, -12, -2, 2, 0, 2, false);  // left arm
         part(ps, vc, light, shirt, -6, 24, 0, armR, -2, -12, -2, 2, 0, 2, false); // right arm
         part(ps, vc, light, hair, 0, 0, 0, 0, -5, 24, -5, 5, 34, 5, hasAvatar);   // head (front skipped if avatar)
         if (!hasAvatar) {

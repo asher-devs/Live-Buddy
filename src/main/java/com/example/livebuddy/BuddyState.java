@@ -11,13 +11,30 @@ public final class BuddyState {
     private Viewer follower, gifter, top;
     private long topTotal;
     private BuddyMode mode = BuddyMode.RECENT_FOLLOWER;
+    // event counters so the buddy can react to every new follow/gift, whatever mode it is in
+    private long giftSeq, followSeq, lastGiftCoins;
+
+    public synchronized long giftSeq() {
+        return giftSeq;
+    }
+
+    public synchronized long followSeq() {
+        return followSeq;
+    }
+
+    public synchronized long lastGiftCoins() {
+        return lastGiftCoins;
+    }
 
     public synchronized void follow(String id, String name, String avatar) {
         follower = new Viewer(id, name, avatar, "Newest follower");
+        followSeq++;
     }
 
     /** coins = total coin value of this gift event (unit price x count). */
     public synchronized void gift(String id, String name, String avatar, long coins, int count, String giftName) {
+        giftSeq++;
+        lastGiftCoins = coins;
         long total = totals.merge(id, coins, Long::sum);
         String what = (giftName == null || giftName.isBlank()) ? "Gift" : giftName;
         String times = count > 1 ? " x" + count : "";
