@@ -29,8 +29,11 @@ public final class BuddyRenderer {
     private static final float PX = 0.6f / 16f; // ~0.95 blocks tall
     private static ResourceLocation white;
 
-    private static final int[] SKIN = {0xF6D5B8, 0xE8B98F, 0xC98F66, 0x9C6B48, 0x6E4A33, 0xFBDDC8};
-    private static final int[] HAIR = {0x2B1B12, 0x5A3A22, 0xD8B25A, 0xA33A22, 0x1C1C24, 0x7A55C8, 0x3C8DD6, 0xE86AA8};
+    // The buddy's fixed look (RGB hex). Change these to restyle him.
+    private static final int SHIRT_COLOR = 0x5BC0EB;
+    private static final int PANTS_COLOR = 0x3E4A6E;
+    private static final int SKIN_COLOR = 0xF6D5B8;
+    private static final int HAIR_COLOR = 0x5A3A22;
 
     private BuddyRenderer() {}
 
@@ -61,11 +64,11 @@ public final class BuddyRenderer {
         BuddyState.Viewer v = b.shown;
         String name = v == null ? "Waiting..." : v.name();
         int hash = name.hashCode();
-        float hue = ((hash >>> 3) & 1023) / 1023f;
-        int shirt = Mth.hsvToRgb(hue, 0.5f, 0.92f);
-        int pants = Mth.hsvToRgb(((hash >>> 9) & 1023) / 1023f, 0.3f, 0.42f);
-        int skin = SKIN[Math.floorMod(hash >>> 20, SKIN.length)];
-        int hair = HAIR[Math.floorMod(hash >>> 14, HAIR.length)];
+        // Same look for everyone; only the name and profile picture change.
+        int shirt = SHIRT_COLOR;
+        int pants = PANTS_COLOR;
+        int skin = SKIN_COLOR;
+        int hair = HAIR_COLOR;
         int shoes = 0x3B2F2F;
         boolean hasAvatar = b.avatar != null;
         boolean cheering = b.reactTicks > 0;
@@ -162,7 +165,7 @@ public final class BuddyRenderer {
                 b.labelX = (ndcX * 0.5f + 0.5f) * mc.getWindow().getGuiScaledWidth();
                 b.labelY = (0.5f - ndcY * 0.5f) * mc.getWindow().getGuiScaledHeight();
                 float dist = (float) Math.sqrt(rx * rx + ry * ry + rz * rz);
-                b.labelScale = Mth.clamp(5f / Math.max(dist, 0.1f), 0.9f, 1.8f);
+                b.labelScale = Mth.clamp(3.2f / Math.max(dist, 0.1f), 0.6f, 1.1f);
                 b.labelVisible = true;
             }
         }
