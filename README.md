@@ -18,10 +18,12 @@ In-game commands:
 ## Connect to TikTok
 ```
 cd relay
-npm install tiktok-live-connector@1 ws
-node relay.js YOUR_TIKTOK_USERNAME
+npm install tiktok-live-connector@latest ws
+node relay.js YOUR_TIKTOK_USERNAME YOUR_EULER_KEY
 ```
 Start your LIVE, run the relay, then join a world (the mod auto-connects) or run `/buddy connect`.
+
+Get a free key at eulerstream.com (sign up, copy your API key). TikTok's signing service often rejects anonymous connections ("Failed to sign request ... 403"), so a key is recommended.
 
 The relay is unofficial (it uses TikTok's web protocol), so it can break when TikTok changes things.
 
