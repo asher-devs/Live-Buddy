@@ -41,6 +41,7 @@ public final class Buddy {
     // punched away
     int hurtTicks;
     private double kbX, kbZ;
+    private int rotateTicks;
 
     private double vy;
     private boolean onGround;
@@ -99,6 +100,16 @@ public final class Buddy {
         }
         ticks++;
 
+        // Auto-rotate between follower / gifter / top gifter
+        if (Config.AUTO_ROTATE.get()) {
+            if (++rotateTicks >= Config.ROTATE_SECONDS.get() * 20) {
+                rotateTicks = 0;
+                LiveBuddy.STATE.rotateToNext();
+            }
+        } else {
+            rotateTicks = 0;
+        }
+
         // Who should we be showing?
         BuddyState.Viewer v = LiveBuddy.STATE.current();
         BuddyMode mode = LiveBuddy.STATE.mode();
@@ -139,6 +150,10 @@ public final class Buddy {
         }
         if (!reactions) reactTicks = 0;
         if (hurtTicks > 0) hurtTicks--;
+        if (Config.GOAL_ENABLED.get() && LiveBuddy.STATE.checkGoal()) {
+            GoalHud.celebrate();
+            if (reactions) startReaction(4);
+        }
         tickReaction(lvl);
 
         moveAndCollide(lvl, p);

@@ -38,3 +38,8 @@ The relay is unofficial (it uses TikTok's web protocol), so it can break when Ti
 - **Shift + right-click** the buddy (or press **B**) to open the menu: pick what he shows (recent follower / recent gifter / top gifter), toggle the nametag, nametag size, punching and gift reactions.
 - **Left-click** the buddy to punch him away (can be turned off in the menu). Plain right-click is never intercepted, so building is unaffected.
 - `/buddy avatar` and `/buddy status` show whether profile pictures are loading.
+
+## Menu tabs
+- **Buddy:** what he shows, nametag on/off and size, punching, gift reactions.
+- **Stream:** auto-rotate modes (with interval) and a follower/coin goal bar (type, target, reset). Each can be toggled on/off.
+- **Tools:** reconnect relay, clear stats, and fake follow/gift test buttons (can be hidden).

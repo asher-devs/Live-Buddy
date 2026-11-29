@@ -33,6 +33,30 @@ public final class Config {
             .comment("Buddy celebrates gifts and follows")
             .define("giftReactions", true);
 
+    public static final ModConfigSpec.BooleanValue AUTO_ROTATE = B
+            .comment("Automatically switch between follower / gifter / top gifter")
+            .define("autoRotate", false);
+
+    public static final ModConfigSpec.IntValue ROTATE_SECONDS = B
+            .comment("Seconds between automatic mode switches")
+            .defineInRange("rotateSeconds", 20, 5, 300);
+
+    public static final ModConfigSpec.BooleanValue GOAL_ENABLED = B
+            .comment("Show the goal bar")
+            .define("goalEnabled", false);
+
+    public static final ModConfigSpec.EnumValue<GoalType> GOAL_TYPE = B
+            .comment("What the goal counts: FOLLOWERS or COINS")
+            .defineEnum("goalType", GoalType.FOLLOWERS);
+
+    public static final ModConfigSpec.IntValue GOAL_TARGET = B
+            .comment("Goal target")
+            .defineInRange("goalTarget", 50, 1, 10_000_000);
+
+    public static final ModConfigSpec.BooleanValue SHOW_TEST_TOOLS = B
+            .comment("Show the fake follow / gift buttons in the menu")
+            .define("showTestTools", true);
+
     public static final ModConfigSpec SPEC = B.build();
 
     private Config() {}

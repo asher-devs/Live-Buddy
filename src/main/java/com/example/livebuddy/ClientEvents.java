@@ -22,6 +22,7 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post e) {
         LiveBuddy.BUDDY.tick();
+        GoalHud.tick();
         Minecraft mc = Minecraft.getInstance();
         while (BuddyKeys.OPEN_MENU.consumeClick()) {
             if (mc.screen == null && mc.player != null) mc.setScreen(new BuddyScreen());
@@ -37,6 +38,7 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void onGui(RenderGuiEvent.Post e) {
+        GoalHud.draw(e.getGuiGraphics());
         BuddyRenderer.drawLabel(LiveBuddy.BUDDY, e.getGuiGraphics());
     }
 

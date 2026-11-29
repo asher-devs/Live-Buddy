@@ -56,7 +56,7 @@ public final class BuddyCommands {
     }
 
     /** For tests: use the Minecraft head of that player name as a stand-in profile picture. */
-    private static String testAvatar(String name) {
+    public static String testAvatar(String name) {
         return "https://minotar.net/avatar/" + name + "/100.png";
     }
 
