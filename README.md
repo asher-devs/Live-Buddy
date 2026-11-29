@@ -1,7 +1,7 @@
 # Live Buddy (NeoForge 1.21.1, client-side)
 
 One companion follows you around. It shows a TikTok LIVE viewer's name and profile picture.
-**Right-click it** to cycle: Recent follower -> Recent gifter -> Top gifter.
+**Shift + right-click it** (or press B) to open a menu: Recent follower -> Recent gifter -> Top gifter.
 
 ## Add to your project
 1. Start from the NeoForge 1.21.1 MDK (ModDevGradle) template and set `mod_id=livebuddy`.
@@ -33,3 +33,8 @@ The relay is unofficial (it uses TikTok's web protocol), so it can break when Ti
 - Gift reactions (any mode): it cheers, hops and throws particles. Bigger gifts get bigger shows: under 10 coins hearts, 10+ fireworks and a spin, 100+ totem bursts and a level-up sound, 1000+ a long finale. New followers get a small heart hop.
 - Profile pictures are downloaded once and cached. Viewers with no picture get a plain face.
 - Streakable gifts are counted when the streak ends. Gift amounts are shown in coins.
+
+## Controls
+- **Shift + right-click** the buddy (or press **B**) to open the menu: pick what he shows (recent follower / recent gifter / top gifter), toggle the nametag, nametag size, punching and gift reactions.
+- **Left-click** the buddy to punch him away (can be turned off in the menu). Plain right-click is never intercepted, so building is unaffected.
+- `/buddy avatar` and `/buddy status` show whether profile pictures are loading.

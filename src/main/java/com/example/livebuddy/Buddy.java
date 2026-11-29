@@ -38,6 +38,10 @@ public final class Buddy {
     // gift / follow reaction
     int reactTicks, reactTotal, reactTier;
 
+    // punched away
+    int hurtTicks;
+    private double kbX, kbZ;
+
     private double vy;
     private boolean onGround;
     private int stuck;
@@ -122,19 +126,44 @@ public final class Buddy {
         prevYaw = yaw;
 
         // Reactions to new gifts / follows (any mode)
+        boolean reactions = Config.REACTIONS.get();
         long gs = LiveBuddy.STATE.giftSeq();
         if (gs != seenGift) {
             seenGift = gs;
-            startReaction(tierFor(LiveBuddy.STATE.lastGiftCoins()));
+            if (reactions) startReaction(tierFor(LiveBuddy.STATE.lastGiftCoins()));
         }
         long fs = LiveBuddy.STATE.followSeq();
         if (fs != seenFollow) {
             seenFollow = fs;
-            if (reactTicks <= 0) startReaction(0);
+            if (reactions && reactTicks <= 0) startReaction(0);
         }
+        if (!reactions) reactTicks = 0;
+        if (hurtTicks > 0) hurtTicks--;
         tickReaction(lvl);
 
         moveAndCollide(lvl, p);
+    }
+
+    /** Knock the buddy away from the player (look = the player's view direction). */
+    public void punch(Vec3 look) {
+        double len = Math.hypot(look.x, look.z);
+        double hx = len < 1e-4 ? 0 : look.x / len;
+        double hz = len < 1e-4 ? 1 : look.z / len;
+        kbX = hx * 0.9;
+        kbZ = hz * 0.9;
+        vy = 0.45;
+        onGround = false;
+        stuck = 0;
+        hurtTicks = 20;
+        Minecraft mc = Minecraft.getInstance();
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.0f));
+        if (mc.level != null) {
+            RandomSource r = mc.level.random;
+            for (int i = 0; i < 10; i++) {
+                mc.level.addParticle(ParticleTypes.CRIT, pos.x, pos.y + 0.7, pos.z,
+                        (r.nextDouble() - 0.5) * 0.6, r.nextDouble() * 0.5, (r.nextDouble() - 0.5) * 0.6);
+            }
+        }
     }
 
     // ------------------------------------------------------------------ movement
@@ -156,6 +185,16 @@ public final class Buddy {
             yaw += Mth.wrapDegrees(target - yaw) * 0.3f;
         }
 
+        // being punched: knockback overrides the normal walking toward the player
+        double kb = Math.hypot(kbX, kbZ);
+        if (kb > 0.03) {
+            mx = kbX;
+            mz = kbZ;
+        } else {
+            kbX = kbZ = 0;
+            kb = 0;
+        }
+
         boolean inWater = lvl.getFluidState(BlockPos.containing(pos.x, pos.y + 0.2, pos.z)).is(FluidTags.WATER);
         double startX = pos.x, startZ = pos.z;
 
@@ -173,6 +212,11 @@ public final class Buddy {
         }
         moveHoriz(lvl, mx, 0);
         moveHoriz(lvl, 0, mz);
+        if (kb > 0) {
+            double f = onGround ? 0.8 : 0.97;
+            kbX *= f;
+            kbZ *= f;
+        }
 
         // vertical
         if (vy != 0) {
@@ -199,7 +243,7 @@ public final class Buddy {
 
         // Stuck / lost / buried -> pop back next to the player
         boolean far = dist > stop + 1.5 || (p.onGround() && Math.abs(pp.y - pos.y) > 3);
-        if (far && moved < 0.02) stuck++;
+        if (kb == 0 && far && moved < 0.02) stuck++;
         else stuck = 0;
         if (stuck > 50 || pos.distanceToSqr(pp) > 256 || !free(lvl, pos)) {
             teleportNear(lvl, p, true);
@@ -243,6 +287,7 @@ public final class Buddy {
         if (!free(lvl, spot)) spot = pp;
         pos = spot;
         prevPos = spot;
+        kbX = kbZ = 0;
         vy = 0;
         onGround = false;
         stuck = 0;

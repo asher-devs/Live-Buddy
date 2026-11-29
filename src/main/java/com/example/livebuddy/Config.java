@@ -17,6 +17,22 @@ public final class Config {
             .comment("How close (in blocks) the buddy stays to you")
             .defineInRange("followDistance", 2.0, 1.0, 8.0);
 
+    public static final ModConfigSpec.BooleanValue SHOW_NAMETAG = B
+            .comment("Show the name tag above the buddy")
+            .define("showNametag", true);
+
+    public static final ModConfigSpec.IntValue NAME_SCALE = B
+            .comment("Name tag size in percent")
+            .defineInRange("nametagSizePercent", 100, 40, 200);
+
+    public static final ModConfigSpec.BooleanValue PUNCHABLE = B
+            .comment("Left-click the buddy to punch him away")
+            .define("punchable", true);
+
+    public static final ModConfigSpec.BooleanValue REACTIONS = B
+            .comment("Buddy celebrates gifts and follows")
+            .define("giftReactions", true);
+
     public static final ModConfigSpec SPEC = B.build();
 
     private Config() {}

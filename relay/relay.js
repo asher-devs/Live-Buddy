@@ -27,15 +27,46 @@ const send = (event, data) => {
   wss.clients.forEach((c) => c.readyState === 1 && c.send(msg));
 };
 
-// Pull the profile picture out of whatever shape the user object has.
+// ---- profile picture lookup -------------------------------------------------
+// The user object has changed shape between library versions, so look in all the usual
+// places, then fall back to scanning the whole object for any TikTok image link.
+function imageUrlsOf(u) {
+  const out = [];
+  const grab = (img) => {
+    if (!img) return;
+    if (typeof img === 'string') { out.push(img); return; }
+    for (const k of ['urlList', 'urls', 'url', 'url_list', 'urlListList']) {
+      const v = img[k];
+      if (Array.isArray(v)) out.push(...v.filter((s) => typeof s === 'string'));
+      else if (typeof v === 'string') out.push(v);
+    }
+  };
+  for (const k of ['profilePicture', 'avatarLarge', 'avatarMedium', 'avatarThumb', 'avatar', 'profilePictureUrl']) {
+    grab(u[k]);
+  }
+  if (!out.length) {
+    const seen = new Set();
+    const walk = (o, depth) => {
+      if (!o || depth > 4) return;
+      if (typeof o === 'string') {
+        if (/^https?:\/\//.test(o) && /(tiktokcdn|byteimg|muscdn|ibyteimg|tplv)/.test(o)) out.push(o);
+        return;
+      }
+      if (typeof o !== 'object' || seen.has(o)) return;
+      seen.add(o);
+      for (const k of Object.keys(o)) walk(o[k], depth + 1);
+    };
+    walk(u, 0);
+  }
+  return out.filter((s) => /^https?:\/\//.test(s));
+}
+
 function avatarOf(u) {
   if (!u) return '';
-  const pp = u.profilePicture || u.avatarThumb || u.avatarMedium;
-  return (
-    u.profilePictureUrl ||
-    (pp && ((pp.urls && pp.urls[0]) || (pp.url && pp.url[0]) || (pp.urlList && pp.urlList[0]))) ||
-    ''
-  );
+  const urls = imageUrlsOf(u);
+  if (!urls.length) return '';
+  // prefer a format Minecraft can decode (jpeg/png) over webp/heic
+  return urls.find((s) => /\.(jpe?g|png)(\?|$)/i.test(s)) || urls[0];
 }
 
 function who(d) {
@@ -44,7 +75,14 @@ function who(d) {
     uniqueId: u.uniqueId || d.uniqueId || '',
     nickname: u.nickname || d.nickname || u.uniqueId || '',
     profilePictureUrl: avatarOf(u),
+    _user: u,
   };
+}
+
+function logWho(kind, w, extra) {
+  const pic = w.profilePictureUrl;
+  console.log(kind, w.uniqueId, extra || '', pic ? 'picture: ' + pic.slice(0, 70) + '...' : 'picture: NONE');
+  if (!pic) console.log('   (no picture found; user fields: ' + Object.keys(w._user || {}).join(', ') + ')');
 }
 
 function connect() {
@@ -70,8 +108,9 @@ function connect() {
 
   conn.on(WebcastEvent.FOLLOW, (d) => {
     const w = who(d);
-    console.log('follow', w.uniqueId);
-    send('follow', w);
+    logWho('follow', w);
+    const { _user, ...out } = w;
+    send('follow', out);
   });
 
   conn.on(WebcastEvent.GIFT, (d) => {
@@ -79,9 +118,10 @@ function connect() {
     const g = d.giftDetails || d.gift || {};
     const coins = Number(g.diamondCount ?? g.diamond_count ?? d.diamondCount ?? 1) || 1;
     const count = Number(d.repeatCount ?? 1) || 1;
-    console.log('gift', w.uniqueId, g.giftName || d.giftName, coins, 'x', count);
+    logWho('gift', w, `${g.giftName || d.giftName || ''} ${coins} x ${count}`);
+    const { _user, ...out } = w;
     send('gift', {
-      ...w,
+      ...out,
       giftName: g.giftName || d.giftName || '',
       diamondCount: coins,
       repeatCount: count,

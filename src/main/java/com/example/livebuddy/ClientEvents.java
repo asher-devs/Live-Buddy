@@ -1,9 +1,6 @@
 package com.example.livebuddy;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -25,6 +22,10 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post e) {
         LiveBuddy.BUDDY.tick();
+        Minecraft mc = Minecraft.getInstance();
+        while (BuddyKeys.OPEN_MENU.consumeClick()) {
+            if (mc.screen == null && mc.player != null) mc.setScreen(new BuddyScreen());
+        }
     }
 
     @SubscribeEvent
@@ -39,16 +40,23 @@ public final class ClientEvents {
         BuddyRenderer.drawLabel(LiveBuddy.BUDDY, e.getGuiGraphics());
     }
 
-    /** Right-click the buddy to cycle recent follower -> recent gifter -> top gifter. */
+    /**
+     * Shift + right-click the buddy opens the menu; left-click punches him away.
+     * Plain right-click is left alone so building is never interrupted.
+     */
     @SubscribeEvent
     public static void onUse(InputEvent.InteractionKeyMappingTriggered e) {
         Minecraft mc = Minecraft.getInstance();
-        if (!e.isUseItem() || mc.player == null) return;
+        if (mc.player == null) return;
+        boolean menu = e.isUseItem() && mc.player.isShiftKeyDown();
+        boolean punch = e.isAttack() && Config.PUNCHABLE.get();
+        if (!menu && !punch) return;
+
         Buddy b = LiveBuddy.BUDDY;
         if (!b.isActive()) return;
 
         Vec3 eye = mc.player.getEyePosition();
-        Vec3 end = eye.add(mc.player.getViewVector(1f).scale(6.0));
+        Vec3 end = eye.add(mc.player.getViewVector(1f).scale(5.0));
         Optional<Vec3> hit = b.getBox().inflate(0.15).clip(eye, end);
         if (hit.isEmpty()) return;
 
@@ -59,10 +67,13 @@ public final class ClientEvents {
         }
 
         e.setCanceled(true);
-        e.setSwingHand(false);
-        BuddyMode m = LiveBuddy.STATE.cycle();
-        mc.player.displayClientMessage(Component.literal("Buddy mode: " + m.label), true);
-        mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+        if (menu) {
+            e.setSwingHand(false);
+            mc.setScreen(new BuddyScreen());
+        } else {
+            e.setSwingHand(true);
+            b.punch(mc.player.getViewVector(1f));
+        }
     }
 
     @SubscribeEvent

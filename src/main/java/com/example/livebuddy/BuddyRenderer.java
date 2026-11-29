@@ -122,7 +122,7 @@ public final class BuddyRenderer {
         // face
         for (int side = -1; side <= 1; side += 2) {
             float cx = side * 2.2f;
-            if (blink) {
+            if (blink || b.hurtTicks > 0) {
                 box(ps, vc, light, 0x2B2B3A, cx - 0.9f, 17.1f, -5.2f, cx + 0.9f, 17.6f, -4.7f);
             } else {
                 box(ps, vc, light, 0x2B2B3A, cx - 0.9f, 16.8f, -5.2f, cx + 0.9f, 19.4f, -4.7f);
@@ -131,7 +131,7 @@ public final class BuddyRenderer {
             float bx = side * 3.5f; // blush
             box(ps, vc, light, 0xF4A0A0, bx - 0.8f, 15.7f, -4.9f, bx + 0.8f, 16.6f, -4.7f);
         }
-        if (cheering) {
+        if (cheering || b.hurtTicks > 0) {
             box(ps, vc, light, 0x5A1E24, -1.3f, 14.9f, -5.0f, 1.3f, 16.5f, -4.7f);   // open mouth
             box(ps, vc, light, 0xE8707A, -0.7f, 14.9f, -5.1f, 0.7f, 15.5f, -4.9f);   // tongue
         } else {
@@ -165,7 +165,7 @@ public final class BuddyRenderer {
                 b.labelX = (ndcX * 0.5f + 0.5f) * mc.getWindow().getGuiScaledWidth();
                 b.labelY = (0.5f - ndcY * 0.5f) * mc.getWindow().getGuiScaledHeight();
                 float dist = (float) Math.sqrt(rx * rx + ry * ry + rz * rz);
-                b.labelScale = Mth.clamp(3.2f / Math.max(dist, 0.1f), 0.6f, 1.1f);
+                b.labelScale = Mth.clamp(3.2f / Math.max(dist, 0.1f), 0.6f, 1.1f) * (Config.NAME_SCALE.get() / 100f);
                 b.labelVisible = true;
             }
         }
@@ -175,7 +175,7 @@ public final class BuddyRenderer {
 
     /** Paints the name tag; called every GUI frame (after the world was rendered). */
     public static void drawLabel(Buddy b, GuiGraphics g) {
-        if (!b.labelVisible || !b.isActive()) return;
+        if (!b.labelVisible || !b.isActive() || !Config.SHOW_NAMETAG.get()) return;
         Font f = Minecraft.getInstance().font;
         String name = b.labelName, detail = b.labelDetail;
         int w1 = f.width(name), w2 = f.width(detail);

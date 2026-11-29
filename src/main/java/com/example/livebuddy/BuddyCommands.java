@@ -23,7 +23,10 @@ public final class BuddyCommands {
                     return say(c, "Disconnected from relay.");
                 }))
                 .then(Commands.literal("status").executes(c ->
-                        say(c, "Relay: " + LiveBuddy.CLIENT.status() + " | Mode: " + LiveBuddy.STATE.mode().label)))
+                        say(c, "Relay: " + LiveBuddy.CLIENT.status() + " | Mode: " + LiveBuddy.STATE.mode().label
+                                + " | " + AvatarCache.status())))
+                .then(Commands.literal("avatar").executes(c ->
+                        say(c, AvatarCache.status() + " | last url: " + AvatarCache.lastUrl())))
                 .then(Commands.literal("reset").executes(c -> {
                     LiveBuddy.STATE.reset();
                     return say(c, "Cleared followers/gifters for this stream.");
