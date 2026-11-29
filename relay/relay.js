@@ -113,21 +113,43 @@ function connect() {
     send('follow', out);
   });
 
+  // Gift streaks (e.g. 5 roses in a row) arrive as many updates with a rising count and one final
+  // one. Only send each streak once, at its end (or 3.5s after the last update if no end arrives),
+  // so coins aren't counted several times.
+  const streaks = new Map();
+  const flushStreak = (key) => {
+    const s = streaks.get(key);
+    if (!s) return;
+    clearTimeout(s.timer);
+    streaks.delete(key);
+    send('gift', s.payload);
+  };
+
   conn.on(WebcastEvent.GIFT, (d) => {
     const w = who(d);
     const g = d.giftDetails || d.gift || {};
     const coins = Number(g.diamondCount ?? g.diamond_count ?? d.diamondCount ?? 1) || 1;
     const count = Number(d.repeatCount ?? 1) || 1;
-    logWho('gift', w, `${g.giftName || d.giftName || ''} ${coins} x ${count}`);
+    const ended = !!d.repeatEnd;
+    logWho('gift', w, `${g.giftName || d.giftName || ''} ${coins} x ${count}${ended ? '' : ' (streak...)'}`);
     const { _user, ...out } = w;
-    send('gift', {
+    const payload = {
       ...out,
       giftName: g.giftName || d.giftName || '',
       diamondCount: coins,
       repeatCount: count,
-      giftType: Number(g.giftType ?? d.giftType ?? 0),
-      repeatEnd: d.repeatEnd === true || d.repeatEnd === 1,
-    });
+      giftType: 0,
+      repeatEnd: true, // the relay already collapsed streaks, so the mod should count this one
+    };
+    const key = `${w.uniqueId}|${d.giftId ?? payload.giftName}`;
+    const prev = streaks.get(key);
+    if (prev) clearTimeout(prev.timer);
+    if (ended) {
+      streaks.delete(key);
+      send('gift', payload);
+    } else {
+      streaks.set(key, { payload, timer: setTimeout(() => flushStreak(key), 3500) });
+    }
   });
 
   conn.on('error', (e) => console.error('Error:', String((e && e.message) || e).split(';')[0]));

@@ -260,7 +260,10 @@ public final class Buddy {
         boolean far = dist > stop + 1.5 || (p.onGround() && Math.abs(pp.y - pos.y) > 3);
         if (kb == 0 && far && moved < 0.02) stuck++;
         else stuck = 0;
-        if (stuck > 50 || pos.distanceToSqr(pp) > 256 || !free(lvl, pos)) {
+        // only count horizontal distance (or a huge drop while you stand on the ground), otherwise he
+        // would keep teleporting into the air while you fly or build very high
+        boolean lost = dist > 16 || (p.onGround() && Math.abs(pp.y - pos.y) > 24);
+        if (stuck > 50 || lost || !free(lvl, pos)) {
             teleportNear(lvl, p, true);
             popTicks = 0;
         }
